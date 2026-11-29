@@ -333,14 +333,14 @@ function exportScaleFor(width, height) {
 function exportCanvas() {
   const rows = state.visibleRows;
   const allRows = state.data.rows.filter(row => row.expiry === state.expiry).sort((a, b) => a.strike - b.strike);
-  const colW = 64;
-  const strikeW = 76;
-  const topH = 46;
-  const groupH = 42;
-  const headerH = 52;
-  const rowH = 36;
-  const footerH = 40;
-  const ratioH = 42;
+  const colW = 58;
+  const strikeW = 70;
+  const topH = 42;
+  const groupH = 38;
+  const headerH = 48;
+  const rowH = 32;
+  const footerH = 36;
+  const ratioH = 38;
   const width = colW * 18 + strikeW;
   const height = topH + groupH + headerH + rowH * rows.length + footerH + ratioH;
   const scale = exportScaleFor(width, height);
@@ -350,7 +350,7 @@ function exportCanvas() {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
 
-  const drawCell = (text, x, y, w, h, { bg = '#fff', color = '#24313a', align = 'right', weight = 400, size = 15 } = {}) => {
+  const drawCell = (text, x, y, w, h, { bg = '#fff', color = '#24313a', align = 'center', weight = 400, size = 14 } = {}) => {
     ctx.fillStyle = bg;
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = '#d5dde1';
@@ -388,7 +388,7 @@ function exportCanvas() {
   let x = 0;
   labels.forEach((label, index) => {
     const w = index === 9 ? strikeW : colW;
-    drawCell(label, x, topH + groupH, w, headerH, { bg: '#536777', color: '#fff', align: 'center', weight: 400, size: 13 });
+    drawCell(label, x, topH + groupH, w, headerH, { bg: '#536777', color: '#fff', align: 'center', weight: 400, size: 12 });
     x += w;
   });
 
@@ -419,7 +419,7 @@ function exportCanvas() {
         weight = 400;
       }
       drawCell(cell.text, cx, y0 + rowIndex * rowH, w, rowH, {
-        bg, color, align: index === 9 ? 'center' : 'right', weight, size: 14
+        bg, color, align: 'center', weight, size: 13
       });
       cx += w;
     });
@@ -444,9 +444,9 @@ function exportCanvas() {
     drawCell(value, fx, fy, w, footerH, {
       bg: index === 9 ? '#c56b32' : '#243746',
       color: '#fff',
-      align: index === 9 ? 'center' : 'right',
+      align: 'center',
       weight: 500,
-      size: 14
+      size: 13
     });
     fx += w;
   });
