@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { mergeReportRows, parseDtopHsiReport, parseHsiDailyReport } from '../api/lib/hkex.js';
+
+test('parses the exact daily-report columns used by the screenshot', () => {
+  const text = fs.readFileSync(new URL('./fixtures/hkex-daily-mini.txt', import.meta.url), 'utf8');
+  const rows = parseHsiDailyReport(text);
+  assert.equal(rows.length, 2);
+  const call = rows.find(row => row.type === 'C');
+  const put = rows.find(row => row.type === 'P');
+  assert.equal(call.day.close, 202);
+  assert.equal(call.day.priceChange, -206);
+  assert.equal(call.day.iv, 22);
+  assert.equal(call.combined.volume, 3681);
+  assert.equal(call.combined.openInterest, 3268);
+  assert.equal(call.combined.oiChange, 2965);
+  assert.equal(put.day.close, 372);
+  assert.equal(put.combined.volume, 1511);
+  assert.equal(put.combined.openInterest, 1033);
+  assert.equal(put.combined.oiChange, -973);
+});
+
+test('reconstructs previous OI and previous volume', () => {
+  const text = fs.readFileSync(new URL('./fixtures/hkex-daily-mini.txt', import.meta.url), 'utf8');
+  const current = parseHsiDailyReport(text);
+  const previous = current.map(row => ({ ...row, combined: { ...row.combined, volume: row.type === 'C' ? 34 : 2050 } }));
+  const merged = mergeReportRows(current, previous);
+  const row = merged.find(item => item.strike === 22600);
+  assert.equal(row.call.previousVolume, 34);
+  assert.equal(row.call.volumeChange, 3647);
+  assert.equal(row.call.previousOpenInterest, 303);
+  assert.equal(row.put.previousVolume, 2050);
+  assert.equal(row.put.volumeChange, -539);
+  assert.equal(row.put.previousOpenInterest, 2006);
+});
+
+test('parses the uploaded 2026-11-27 DTOP HSI fixture', () => {
+  const text = fs.readFileSync(new URL('./fixtures/dtop-hsi-20261127-mini.txt', import.meta.url), 'utf8');
+  const rows = parseDtopHsiReport(text);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].expiry, 'DEC-26');
+  assert.equal(rows[0].strike, 22600);
+  assert.equal(rows[0].call.net, 754);
+  assert.equal(rows[0].put.net, 2481);
+});
