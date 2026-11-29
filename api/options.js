@@ -1,4 +1,4 @@
-import { loadLatestOptions } from './lib/hkex.js';
+import { loadOptions, validDateKey } from './lib/hkex.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -6,8 +6,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: '只支援 GET' });
   }
 
+  const rawDate = Array.isArray(req.query?.date) ? req.query.date[0] : req.query?.date;
+  if (rawDate && !validDateKey(rawDate)) {
+    return res.status(400).json({ error: '日期格式錯誤，請使用 YYYY-MM-DD' });
+  }
+
   try {
-    const data = await loadLatestOptions();
+    const data = await loadOptions(rawDate || null);
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.setHeader('Vercel-CDN-Cache-Control', 'public, max-age=1800, stale-while-revalidate=43200, stale-if-error=86400');
     return res.status(200).json(data);
