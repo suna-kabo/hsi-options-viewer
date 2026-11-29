@@ -58,6 +58,14 @@
 
       <p class="footnote">資料來源：HKEX。資料只供參考，不構成投資建議。</p>
     </main>
+
+    <div class="loading-overlay hidden" id="loading-overlay" role="status" aria-live="assertive" aria-busy="true">
+      <div class="loading-panel">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        <span id="loading-text">正在載入交易日資料…</span>
+      </div>
+    </div>
+
     <script type="module" src="/app.js"></script>
   </body>
 </html>
