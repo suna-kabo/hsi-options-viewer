@@ -36,6 +36,8 @@ const els = {
   printHeading: document.getElementById('print-heading'),
   scroller: document.getElementById('table-scroller'),
   host: document.getElementById('table-host'),
+  mobileHeaderTrack: document.getElementById('mobile-header-track'),
+  strikeRail: document.getElementById('mobile-strike-rail'),
   ratio: document.getElementById('ratio-strip'),
   loadingOverlay: document.getElementById('loading-overlay'),
   loadingText: document.getElementById('loading-text')
@@ -188,6 +190,11 @@ function safeRatio(numerator, denominator) {
   return (numerator / denominator).toFixed(2);
 }
 
+function syncMobileHeader() {
+  if (!els.mobileHeaderTrack) return;
+  els.mobileHeaderTrack.style.transform = `translate3d(${-els.scroller.scrollLeft}px, 0, 0)`;
+}
+
 function centerTableOnStrike() {
   requestAnimationFrame(() => {
     if (matchMedia('(max-width: 900px)').matches) {
@@ -195,6 +202,7 @@ function centerTableOnStrike() {
     } else {
       els.scroller.scrollLeft = 0;
     }
+    syncMobileHeader();
   });
 }
 
@@ -232,6 +240,10 @@ function render() {
       ${sideCells('put', put, putKeys, row.strike, highlights)}
     </tr>`;
   }).join('');
+
+  els.strikeRail.innerHTML = state.visibleRows.map((row, index) =>
+    `<div class="mobile-strike-cell ${index % 2 ? 'alt' : ''}">${plain(row.strike)}</div>`
+  ).join('') + '<div class="mobile-strike-footer">合計</div>';
 
   els.host.innerHTML = `<table class="options-table">
     <colgroup>
@@ -524,6 +536,7 @@ els.refresh.addEventListener('click', () => load(state.data?.reportDate || null,
 els.range.addEventListener('click', () => { state.showAll = !state.showAll; render(); });
 els.export.addEventListener('click', exportImage);
 els.pdf.addEventListener('click', exportPdf);
+els.scroller.addEventListener('scroll', syncMobileHeader, { passive: true });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 load(queryDate() || null);
