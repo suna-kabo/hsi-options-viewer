@@ -367,7 +367,7 @@ function render() {
 async function load(date = null, options = {}) {
   if (state.loading) return;
 
-  const { force = false, latest = false } = options;
+  const { force = false, latest = false, resetExpiry = false } = options;
   setLoading(true, date, latest);
   els.refresh.textContent = '更新中…';
   setMessage('');
@@ -386,8 +386,18 @@ async function load(date = null, options = {}) {
     localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
 
     const requestedExpiry = queryExpiry();
-    if (!state.expiry || !payload.expiries.includes(state.expiry)) {
-      state.expiry = payload.expiries.includes(requestedExpiry) ? requestedExpiry : (payload.expiries[0] || '');
+    const queryDateValue = queryDate();
+    const shouldUseQueryExpiry = !resetExpiry
+      && requestedExpiry
+      && payload.expiries.includes(requestedExpiry)
+      && (!state.expiry || Boolean(queryDateValue));
+
+    if (resetExpiry) {
+      state.expiry = payload.defaultExpiry || payload.expiries[0] || '';
+    } else if (shouldUseQueryExpiry) {
+      state.expiry = requestedExpiry;
+    } else if (!state.expiry || !payload.expiries.includes(state.expiry)) {
+      state.expiry = payload.defaultExpiry || payload.expiries[0] || '';
     }
     if (payload.usedFallback && payload.requestedDate) {
       setMessage(`${payload.requestedDate} 冇交易資料，已顯示最近交易日 ${payload.reportDate}。`);
@@ -605,8 +615,8 @@ function exportPdf() {
 
 els.prevDate.addEventListener('click', () => state.data?.previousReportDate && load(state.data.previousReportDate));
 els.nextDate.addEventListener('click', () => state.data?.nextReportDate && load(state.data.nextReportDate));
-els.latest.addEventListener('click', () => load(null, { latest: true }));
-els.date.addEventListener('change', event => event.target.value && load(event.target.value));
+els.latest.addEventListener('click', () => load(null, { latest: true, resetExpiry: true }));
+els.date.addEventListener('change', event => event.target.value && load(event.target.value, { resetExpiry: true }));
 els.expiry.addEventListener('change', event => {
   state.expiry = event.target.value;
   updateUrl();
