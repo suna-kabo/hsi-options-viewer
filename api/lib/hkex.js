@@ -1,9 +1,10 @@
 const HK_TZ = 'Asia/Hong_Kong';
 const REPORT_BASE = 'https://www.hkex.com.hk/eng/stat/dmstat/dayrpt';
+const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
 export function parseNumber(value) {
   if (value == null) return 0;
-  const cleaned = String(value).replace(/,/g, '').replace(/^\+/, '').trim();
+  const cleaned = String(value).replace(/,/g, '').replace(/^+/, '').trim();
   if (!cleaned || cleaned === '-' || cleaned === 'N/A') return 0;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : 0;
@@ -17,35 +18,37 @@ function decodeEntities(input) {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 }
 
 export function htmlToReportText(html) {
-  const pre = html.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i);
+  const pre = html.match(/<pre[^>]*>([sS]*?)</pre>/i);
   const source = pre ? pre[1] : html;
   return decodeEntities(
     source
-      .replace(/<br\s*\/?\s*>/gi, '\n')
-      .replace(/<\/(p|div|tr|li|table|section|article)>/gi, '\n')
+      .replace(/<brs*/?s*>/gi, '
+')
+      .replace(/</(p|div|tr|li|table|section|article)>/gi, '
+')
       .replace(/<[^>]+>/g, '')
-      .replace(/\r/g, '')
+      .replace(//g, '')
   );
 }
 
 export function parseHsiDailyReport(input) {
-  const text = /<[^>]+>/.test(input) ? htmlToReportText(input) : input.replace(/\r/g, '');
+  const text = /<[^>]+>/.test(input) ? htmlToReportText(input) : input.replace(//g, '');
   const rows = [];
-  const linePattern = /^\s*([A-Z]{3}-\d{2})\s+([\d,]+)\s+([CP])\s+(.+?)\|\s*(.+?)\|\s*(.+?)\s*$/;
+  const linePattern = /^s*([A-Z]{3}-d{2})s+([d,]+)s+([CP])s+(.+?)|s*(.+?)|s*(.+?)s*$/;
 
-  for (const line of text.split('\n')) {
+  for (const line of text.split('
+')) {
     const match = line.match(linePattern);
     if (!match) continue;
-
     const [, expiry, strikeRaw, type, afterHoursRaw, dayRaw, combinedRaw] = match;
-    const after = afterHoursRaw.trim().split(/\s+/);
-    const day = dayRaw.trim().split(/\s+/);
-    const combined = combinedRaw.trim().split(/\s+/);
+    const after = afterHoursRaw.trim().split(/s+/);
+    const day = dayRaw.trim().split(/s+/);
+    const combined = combinedRaw.trim().split(/s+/);
     if (after.length < 5 || day.length < 7 || combined.length < 5) continue;
 
     rows.push({
@@ -53,45 +56,34 @@ export function parseHsiDailyReport(input) {
       strike: parseNumber(strikeRaw),
       type,
       afterHours: {
-        open: parseNumber(after[0]),
-        high: parseNumber(after[1]),
-        low: parseNumber(after[2]),
-        close: parseNumber(after[3]),
-        volume: parseNumber(after[4])
+        open: parseNumber(after[0]), high: parseNumber(after[1]), low: parseNumber(after[2]),
+        close: parseNumber(after[3]), volume: parseNumber(after[4])
       },
       day: {
-        open: parseNumber(day[0]),
-        high: parseNumber(day[1]),
-        low: parseNumber(day[2]),
-        close: parseNumber(day[3]),
-        priceChange: parseNumber(day[4]),
-        iv: parseNumber(day[5]),
-        volume: parseNumber(day[6])
+        open: parseNumber(day[0]), high: parseNumber(day[1]), low: parseNumber(day[2]),
+        close: parseNumber(day[3]), priceChange: parseNumber(day[4]), iv: parseNumber(day[5]), volume: parseNumber(day[6])
       },
       combined: {
-        high: parseNumber(combined[0]),
-        low: parseNumber(combined[1]),
-        volume: parseNumber(combined[2]),
-        openInterest: parseNumber(combined[3]),
-        oiChange: parseNumber(combined[4])
+        high: parseNumber(combined[0]), low: parseNumber(combined[1]), volume: parseNumber(combined[2]),
+        openInterest: parseNumber(combined[3]), oiChange: parseNumber(combined[4])
       }
     });
   }
-
   return rows;
 }
 
 export function parseDtopHsiReport(text) {
   const rows = [];
   let expiry = null;
-  for (const rawLine of text.replace(/\r/g, '').split('\n')) {
-    const expiryMatch = rawLine.match(/EXPIRATION DATE\s*:\s*(\d{1,2})\s+([A-Z]{3})\s+(\d{2})/);
+  for (const rawLine of text.replace(//g, '').split('
+')) {
+    const expiryMatch = rawLine.match(/EXPIRATION DATEs*:s*(d{1,2})s+([A-Z]{3})s+(d{2})/);
     if (expiryMatch) {
       expiry = `${expiryMatch[2]}-${expiryMatch[3]}`;
       continue;
     }
     if (!expiry) continue;
-    const match = rawLine.match(/^\s*([\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s*$/);
+    const match = rawLine.match(/^s*([d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s*$/);
     if (!match) continue;
     const n = match.slice(1).map(parseNumber);
     rows.push({
@@ -106,13 +98,9 @@ export function parseDtopHsiReport(text) {
 
 function formatDateParts(date) {
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: HK_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
+    timeZone: HK_TZ, year: 'numeric', month: '2-digit', day: '2-digit'
   }).formatToParts(date);
-  const obj = Object.fromEntries(parts.map(p => [p.type, p.value]));
-  return { year: obj.year, month: obj.month, day: obj.day };
+  return Object.fromEntries(parts.map(p => [p.type, p.value]));
 }
 
 export function hkDateKey(date = new Date()) {
@@ -120,38 +108,40 @@ export function hkDateKey(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function addDays(dateKey, delta) {
+export function validDateKey(value) {
+  if (!/^d{4}-d{2}-d{2}$/.test(value || '')) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d, 12));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+export function addDays(dateKey, delta) {
   const [y, m, d] = dateKey.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1, d + delta, 12));
-  const yy = date.getUTCFullYear();
-  const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(date.getUTCDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
 }
 
 function reportUrl(dateKey) {
-  const compact = dateKey.slice(2).replace(/-/g, '');
-  return `${REPORT_BASE}/hsio${compact}.htm`;
+  return `${REPORT_BASE}/hsio${dateKey.slice(2).replace(/-/g, '')}.htm`;
 }
 
-async function fetchReport(dateKey) {
+export async function fetchReport(dateKey) {
   const url = reportUrl(dateKey);
   const response = await fetch(url, {
     headers: {
-      'accept': 'text/html,application/xhtml+xml',
+      accept: 'text/html,application/xhtml+xml',
       'accept-language': 'en-HK,en;q=0.9',
-      'user-agent': 'Mozilla/5.0 (compatible; HSIOptionsViewer/1.0; +https://github.com/suna-kabo/hsi-options-viewer)'
+      'user-agent': 'Mozilla/5.0 (compatible; HSIOptionsViewer/1.1; +https://github.com/suna-kabo/hsi-options-viewer)'
     },
     signal: AbortSignal.timeout(9000)
   });
   if (!response.ok) return null;
   const html = await response.text();
   const rows = parseHsiDailyReport(html);
-  if (!rows.length) return null;
-  return { date: dateKey, url, html, rows };
+  return rows.length ? { date: dateKey, url, rows } : null;
 }
 
-export async function findReport(startDateKey, maxLookback = 14) {
+export async function findReport(startDateKey, maxLookback = 20) {
   for (let i = 0; i <= maxLookback; i += 1) {
     const dateKey = addDays(startDateKey, -i);
     try {
@@ -166,11 +156,25 @@ export async function findReport(startDateKey, maxLookback = 14) {
   return null;
 }
 
+export async function findNextReport(startDateKey, endDateKey = hkDateKey(), maxLookahead = 20) {
+  for (let i = 0; i <= maxLookahead; i += 1) {
+    const dateKey = addDays(startDateKey, i);
+    if (dateKey > endDateKey) return null;
+    try {
+      const report = await fetchReport(dateKey);
+      if (report) return report;
+    } catch (error) {
+      if (error?.name !== 'TimeoutError' && error?.name !== 'AbortError') {
+        console.warn('HKEX next report fetch failed', dateKey, error?.message || error);
+      }
+    }
+  }
+  return null;
+}
+
 function buildPreviousVolumeMap(rows) {
   const map = new Map();
-  for (const row of rows || []) {
-    map.set(`${row.expiry}|${row.strike}|${row.type}`, row.combined.volume);
-  }
+  for (const row of rows || []) map.set(`${row.expiry}|${row.strike}|${row.type}`, row.combined.volume);
   return map;
 }
 
@@ -180,9 +184,7 @@ export function mergeReportRows(currentRows, previousRows) {
 
   for (const row of currentRows) {
     const seriesKey = `${row.expiry}|${row.strike}`;
-    if (!bySeries.has(seriesKey)) {
-      bySeries.set(seriesKey, { expiry: row.expiry, strike: row.strike, call: null, put: null });
-    }
+    if (!bySeries.has(seriesKey)) bySeries.set(seriesKey, { expiry: row.expiry, strike: row.strike, call: null, put: null });
     const prevVolume = previousVolumes.get(`${row.expiry}|${row.strike}|${row.type}`) ?? 0;
     const side = {
       close: row.day.close,
@@ -199,27 +201,37 @@ export function mergeReportRows(currentRows, previousRows) {
     if (row.type === 'C') record.call = side;
     if (row.type === 'P') record.put = side;
   }
-
-  return [...bySeries.values()].sort((a, b) => {
-    if (a.expiry !== b.expiry) return a.expiry.localeCompare(b.expiry);
-    return a.strike - b.strike;
-  });
+  return [...bySeries.values()];
 }
 
-export async function loadLatestOptions() {
+function expirySortKey(expiry) {
+  const [month, yy] = expiry.split('-');
+  const year = 2000 + Number(yy);
+  const monthIndex = MONTHS.indexOf(month);
+  return year * 12 + Math.max(0, monthIndex);
+}
+
+export async function loadOptions(requestedDate = null) {
   const today = hkDateKey();
-  const current = await findReport(today, 14);
-  if (!current) throw new Error('暫時搵唔到最新 HKEX 恒指期權報告');
-  const previousStart = addDays(current.date, -1);
-  const previous = await findReport(previousStart, 14);
+  const targetDate = validDateKey(requestedDate) ? requestedDate : today;
+  const current = await findReport(targetDate, requestedDate ? 20 : 14);
+  if (!current) throw new Error('暫時搵唔到所選日期附近嘅 HKEX 恒指期權報告');
+
+  const previous = await findReport(addDays(current.date, -1), 20);
+  const next = current.date < today ? await findNextReport(addDays(current.date, 1), today, 20) : null;
   const merged = mergeReportRows(current.rows, previous?.rows || []);
-  const expiries = [...new Set(current.rows.map(r => r.expiry))];
+  const expiries = [...new Set(current.rows.map(r => r.expiry))].sort((a, b) => expirySortKey(a) - expirySortKey(b));
+  const expiryRank = new Map(expiries.map((value, index) => [value, index]));
+  merged.sort((a, b) => (expiryRank.get(a.expiry) - expiryRank.get(b.expiry)) || (a.strike - b.strike));
 
   return {
     market: 'HSI',
     source: 'HKEX',
+    requestedDate: requestedDate || null,
     reportDate: current.date,
+    usedFallback: Boolean(requestedDate && requestedDate !== current.date),
     previousReportDate: previous?.date || null,
+    nextReportDate: next?.date || null,
     sourceUrl: current.url,
     expiries,
     rows: merged,
