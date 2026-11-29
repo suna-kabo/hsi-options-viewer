@@ -130,6 +130,11 @@ function render() {
   els.sheet.innerHTML = `
     <div class="capture-title"><strong>恒生指數期權</strong><span>${escapeHtml(state.data.reportDate)} · ${escapeHtml(state.expiry)}</span></div>
     <table class="options-table">
+      <colgroup>
+        ${Array.from({ length: 9 }, () => '<col class="data-col">').join('')}
+        <col class="strike-col-def">
+        ${Array.from({ length: 9 }, () => '<col class="data-col">').join('')}
+      </colgroup>
       <thead>
         <tr class="group-row"><th colspan="9" class="call-group">Call</th><th class="strike-col strike-group">${escapeHtml(state.expiry)}</th><th colspan="9" class="put-group">Put</th></tr>
         <tr class="field-row">
