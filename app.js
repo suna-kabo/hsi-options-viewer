@@ -16,6 +16,7 @@ const state = {
   expiry: '',
   showAll: false,
   offline: false,
+  loading: false,
   visibleRows: []
 };
 
@@ -35,7 +36,9 @@ const els = {
   printHeading: document.getElementById('print-heading'),
   scroller: document.getElementById('table-scroller'),
   host: document.getElementById('table-host'),
-  ratio: document.getElementById('ratio-strip')
+  ratio: document.getElementById('ratio-strip'),
+  loadingOverlay: document.getElementById('loading-overlay'),
+  loadingText: document.getElementById('loading-text')
 };
 
 const formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -57,6 +60,36 @@ const redHighlightFields = ['volume', 'previousVolume', 'openInterest', 'previou
 function setMessage(text = '') {
   els.message.textContent = text;
   els.message.classList.toggle('hidden', !text);
+}
+
+function setLoading(isLoading, targetDate = null, latest = false) {
+  state.loading = isLoading;
+  els.loadingOverlay.classList.toggle('hidden', !isLoading);
+  document.body.classList.toggle('is-loading', isLoading);
+
+  if (isLoading) {
+    els.loadingText.textContent = latest
+      ? '正在載入最新交易日資料…'
+      : targetDate
+        ? `正在載入 ${targetDate} 交易日資料…`
+        : '正在載入交易日資料…';
+  }
+
+  if (isLoading) {
+    [els.date, els.expiry, els.prevDate, els.nextDate, els.latest, els.range, els.refresh, els.export, els.pdf]
+      .forEach(control => { control.disabled = true; });
+    return;
+  }
+
+  els.date.disabled = false;
+  els.latest.disabled = false;
+  els.range.disabled = false;
+  els.refresh.disabled = false;
+  els.expiry.disabled = !state.data;
+  els.export.disabled = !state.data;
+  els.pdf.disabled = !state.data;
+  els.prevDate.disabled = !state.data?.previousReportDate;
+  els.nextDate.disabled = !state.data?.nextReportDate;
 }
 
 function queryDate() {
@@ -240,8 +273,10 @@ function render() {
 }
 
 async function load(date = null, options = {}) {
+  if (state.loading) return;
+
   const { force = false, latest = false } = options;
-  els.refresh.disabled = true;
+  setLoading(true, date, latest);
   els.refresh.textContent = '更新中…';
   setMessage('');
 
@@ -277,8 +312,8 @@ async function load(date = null, options = {}) {
     if (!state.data.expiries.includes(state.expiry)) state.expiry = state.data.expiries[0] || '';
     setMessage('HKEX 暫時連唔到，現正顯示上次成功載入嘅資料。');
   } finally {
-    els.refresh.disabled = false;
     els.refresh.textContent = '更新';
+    setLoading(false);
   }
 
   render();
