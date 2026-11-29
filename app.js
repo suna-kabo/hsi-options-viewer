@@ -600,17 +600,32 @@ async function exportImage() {
 
 function exportPdf() {
   if (!state.data) return;
+
   const originalTitle = document.title;
+  const originalScrollLeft = els.scroller.scrollLeft;
   document.title = `恒指期權_${state.data.reportDate}_${state.expiry}`;
-  const restoreTitle = () => {
+  document.documentElement.classList.add('pdf-export-mode');
+  els.scroller.scrollLeft = 0;
+
+  let restored = false;
+  const restorePrintMode = () => {
+    if (restored) return;
+    restored = true;
+    document.documentElement.classList.remove('pdf-export-mode');
     document.title = originalTitle;
-    window.removeEventListener('afterprint', restoreTitle);
+    els.scroller.scrollLeft = originalScrollLeft;
+    window.removeEventListener('afterprint', restorePrintMode);
   };
-  window.addEventListener('afterprint', restoreTitle);
-  window.print();
-  setTimeout(() => {
-    if (document.title !== originalTitle) restoreTitle();
-  }, 15000);
+
+  window.addEventListener('afterprint', restorePrintMode);
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      window.print();
+    });
+  });
+
+  setTimeout(restorePrintMode, 20000);
 }
 
 els.prevDate.addEventListener('click', () => state.data?.previousReportDate && load(state.data.previousReportDate));
