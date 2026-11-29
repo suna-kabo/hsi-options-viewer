@@ -1,4 +1,4 @@
-const CACHE_KEY = 'hsi-options-last-good-v2';
+const CACHE_KEY = 'hsi-options-last-good-v3';
 const EMPTY_SIDE = {
   close: 0,
   priceChange: 0,
@@ -20,20 +20,21 @@ const state = {
 };
 
 const els = {
-  meta: document.getElementById('meta-line'),
   date: document.getElementById('trade-date'),
+  expiry: document.getElementById('expiry-select'),
   prevDate: document.getElementById('prev-date-btn'),
   nextDate: document.getElementById('next-date-btn'),
   latest: document.getElementById('latest-btn'),
   range: document.getElementById('range-btn'),
   refresh: document.getElementById('refresh-btn'),
   export: document.getElementById('export-btn'),
+  pdf: document.getElementById('pdf-btn'),
   message: document.getElementById('message'),
   empty: document.getElementById('empty-state'),
   board: document.getElementById('board'),
+  printHeading: document.getElementById('print-heading'),
   scroller: document.getElementById('table-scroller'),
   host: document.getElementById('table-host'),
-  groupBar: document.getElementById('group-bar'),
   ratio: document.getElementById('ratio-strip')
 };
 
@@ -51,6 +52,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
 
 const callKeys = ['close', 'priceChange', 'iv', 'volumeChange', 'previousVolume', 'volume', 'oiChange', 'previousOpenInterest', 'openInterest'];
 const putKeys = ['openInterest', 'previousOpenInterest', 'oiChange', 'volume', 'previousVolume', 'volumeChange', 'iv', 'priceChange', 'close'];
+const redHighlightFields = ['volume', 'previousVolume', 'openInterest', 'previousOpenInterest'];
 
 function setMessage(text = '') {
   els.message.textContent = text;
@@ -90,21 +92,21 @@ function activeWindow(rows) {
   return rows.slice(start, end);
 }
 
-function topStrikeSet(rows, sideName, key, count = 1) {
+function maxStrikeSet(rows, sideName, key) {
+  let max = 0;
+  for (const row of rows) max = Math.max(max, side(row[sideName])[key] || 0);
+  if (max <= 0) return new Set();
   return new Set(rows
-    .map(row => ({ strike: row.strike, value: side(row[sideName])[key] || 0 }))
-    .filter(item => item.value > 0)
-    .sort((a, b) => b.value - a.value)
-    .slice(0, count)
-    .map(item => String(item.strike)));
+    .filter(row => (side(row[sideName])[key] || 0) === max)
+    .map(row => String(row.strike)));
 }
 
-function buildHighlights(rows) {
-  const redFields = ['volume', 'previousVolume', 'openInterest', 'previousOpenInterest'];
+function buildHighlights(allRows) {
   const result = {};
   for (const sideName of ['call', 'put']) {
-    for (const field of redFields) result[`${sideName}:${field}`] = topStrikeSet(rows, sideName, field, 1);
-    result[`${sideName}:oiChange`] = topStrikeSet(rows, sideName, 'oiChange', 3);
+    for (const field of redHighlightFields) {
+      result[`${sideName}:${field}`] = maxStrikeSet(allRows, sideName, field);
+    }
   }
   return result;
 }
@@ -125,13 +127,8 @@ function valueFor(sideData, key) {
 function classForCell(sideName, sideData, key, strike, highlights) {
   const classes = [];
   if (['priceChange', 'volumeChange', 'oiChange'].includes(key)) classes.push(tone(sideData[key]));
-  if (['volume', 'previousVolume', 'openInterest', 'previousOpenInterest'].includes(key)
-      && highlights[`${sideName}:${key}`]?.has(String(strike))) {
+  if (redHighlightFields.includes(key) && highlights[`${sideName}:${key}`]?.has(String(strike))) {
     classes.push('hot-red');
-  }
-  if (key === 'oiChange' && sideData.oiChange > 0
-      && highlights[`${sideName}:oiChange`]?.has(String(strike))) {
-    classes.push('hot-yellow');
   }
   return classes.filter(Boolean).join(' ');
 }
@@ -168,6 +165,14 @@ function centerTableOnStrike() {
   });
 }
 
+function populateExpirySelect() {
+  els.expiry.innerHTML = state.data.expiries.map(expiry =>
+    `<option value="${escapeHtml(expiry)}">${escapeHtml(expiry)}</option>`
+  ).join('');
+  els.expiry.value = state.expiry;
+  els.expiry.disabled = false;
+}
+
 function render() {
   if (!state.data) return;
   const allRows = state.data.rows
@@ -175,7 +180,7 @@ function render() {
     .sort((a, b) => a.strike - b.strike);
   state.visibleRows = state.showAll ? allRows : activeWindow(allRows);
 
-  const highlights = buildHighlights(state.visibleRows);
+  const highlights = buildHighlights(allRows);
   const totals = {
     call: sumSide(state.visibleRows, 'call'),
     put: sumSide(state.visibleRows, 'put')
@@ -194,12 +199,6 @@ function render() {
       ${sideCells('put', put, putKeys, row.strike, highlights)}
     </tr>`;
   }).join('');
-
-  const expiryOptions = state.data.expiries.map(expiry =>
-    `<option value="${escapeHtml(expiry)}" ${expiry === state.expiry ? 'selected' : ''}>${escapeHtml(expiry)}</option>`
-  ).join('');
-
-  els.groupBar.innerHTML = `<div class="group-label">Call</div><div class="expiry-box"><select id="expiry-select" aria-label="到期月份">${expiryOptions}</select></div><div class="group-label">Put</div>`;
 
   els.host.innerHTML = `<table class="options-table">
     <colgroup>
@@ -222,25 +221,19 @@ function render() {
     </tr></tfoot>
   </table>`;
 
-  const expirySelect = document.getElementById('expiry-select');
-  expirySelect.addEventListener('change', event => {
-    state.expiry = event.target.value;
-    updateUrl();
-    render();
-  });
-
   els.ratio.innerHTML = `<span>成交量 認沽/認購比率 = <strong>${safeRatio(allTotals.put.volume, allTotals.call.volume)}</strong></span>
     <span>OI 認沽/認購比率 = <strong>${safeRatio(allTotals.put.openInterest, allTotals.call.openInterest)}</strong></span>`;
+  els.printHeading.textContent = `恒指期權ऀ交易日 ${state.data.reportDate}蠀到期月份 ${state.expiry}`;
 
-  els.meta.textContent = state.offline ? `離線資料 · ${state.data.reportDate}` : `HKEX · ${state.data.reportDate}`;
   els.date.value = state.data.reportDate;
   els.date.max = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' });
   els.prevDate.disabled = !state.data.previousReportDate;
   els.nextDate.disabled = !state.data.nextReportDate;
-  els.range.textContent = state.showAll ? '活躍範圍' : '全部';
+  els.range.textContent = state.showAll ? '活载㞯圍' : '全郪';
   els.empty.classList.add('hidden');
   els.board.classList.remove('hidden');
   els.export.disabled = false;
+  els.pdf.disabled = false;
   updateUrl();
   centerTableOnStrike();
 }
@@ -250,7 +243,6 @@ async function load(date = null, options = {}) {
   els.refresh.disabled = true;
   els.refresh.textContent = '更新中…';
   setMessage('');
-
   try {
     const query = latest || !date ? '' : `?date=${encodeURIComponent(date)}`;
     const response = await fetch(`/api/options${query}`, {
@@ -269,13 +261,13 @@ async function load(date = null, options = {}) {
       state.expiry = payload.expiries.includes(requestedExpiry) ? requestedExpiry : (payload.expiries[0] || '');
     }
     if (payload.usedFallback && payload.requestedDate) {
-      setMessage(`${payload.requestedDate} 冇交易資料，已顯示最近交易日 ${payload.reportDate}。`);
+      setMessage(`${payload.requestedDate} 冇交易資料，已顯示最近交易日 ${payload.reportDate}。�);
     }
   } catch (error) {
     const cached = localStorage.getItem(CACHE_KEY);
     if (!cached) {
-      els.empty.textContent = `讀取失敗：${error.message || '請稍後再試'}`;
-      setMessage(error.message || '暫時讀取唔到 HKEX 資料。');
+      els.empty.textContent = `싛取失斗：${error.message || '請稍後再詥'}`;
+      setMessage(error.message || '暫時싛取吔到 HKEX 資料。');
       return;
     }
     state.data = JSON.parse(cached);
@@ -287,11 +279,19 @@ async function load(date = null, options = {}) {
     els.refresh.textContent = '更新';
   }
 
+  populateExpirySelect();
   render();
+}
+
+function exportScaleFor(width, height) {
+  const maxDimension = 16384;
+  const maxPixels = 55 000 000;
+  return Math.max(1, Math.min(4, maxDimension / width, maxDimension / height, Math.sqrt(maxPixels / (width * height))));
 }
 
 function exportCanvas() {
   const rows = state.visibleRows;
+  const allRows = state.data.rows.filter(row => row.expiry === state.expiry);
   const colW = 64;
   const strikeW = 76;
   const topH = 42;
@@ -302,54 +302,57 @@ function exportCanvas() {
   const ratioH = 42;
   const width = colW * 18 + strikeW;
   const height = topH + groupH + headerH + rowH * rows.length + footerH + ratioH;
+  const scale = exportScaleFor(width, height);
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
   const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
 
-  const drawCell = (text, x, y, w, h, { bg = '#fff', color = '#20242a', align = 'right', bold = false, size = 15 } = {}) => {
-    ctx.fillStyle = bg;
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#d3dde4';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = color;
-    ctx.font = `${bold ? '700' : '400'} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif`;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = align;
-    const tx = align === 'left' ? x + 6 : align === 'center' ? x + w / 2 : x + w - 6;
-    const lines = String(text).split('\n');
-    const lineHeight = size + 2;
-    const firstY = y + h / 2 - ((lines.length - 1) * lineHeight) / 2;
-    lines.forEach((line, index) => ctx.fillText(line, tx, firstY + index * lineHeight));
+  const drawCell = (text, x, y, w, h, { bg = '#fff', color = '#24313a', align = 'right', weight = 400, size = 14 } = {}) => {
+  ctx.fillStyle = bg;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = '#d3dde4';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = color;
+  ctx.font = `${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  const tx = align === 'left' ? x + 6 : align === 'center' ? x + w / 2 : x + w - 6;
+  const lines = String(text).split('\\n');
+  const lineHeight = size + 2;
+  const firstY = y + h / 2 - ((lines.length - 1) * lineHeight) / 2;
+  lines.forEach((line, index) => ctx.fillText(line, tx, firstY + index * lineHeight));
   };
 
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#20242a';
-  ctx.font = '700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif';
+  ctx.fillStyle = '#24313a';
+  ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`恒指期權  ${state.data.reportDate}`, 10, topH / 2);
-  ctx.fillStyle = '#6e7882';
+  ctx.fillText('恒指期權', 10, topH / 2);
+  ctx.fillStyle = '#5f6c75';
   ctx.font = '400 14px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('HKEX 每日市場報告', width - 10, topH / 2);
+  ctx.fillText(`交易日 ${state.data.reportDate}   到期月份 ${state.expiry}`, width - 10, topH / 2);
 
   const strikeX = colW * 9;
-  drawCell('Call', 0, topH, colW * 9, groupH, { bg: '#6537b7', color: '#fff', align: 'center', size: 21 });
-  drawCell(state.expiry, strikeX, topH, strikeW, groupH, { bg: '#079fc9', color: '#fff', align: 'center', size: 18 });
-  drawCell('Put', strikeX + strikeW, topH, colW * 9, groupH, { bg: '#6537b7', color: '#fff', align: 'center', size: 21 });
+  drawCell('認購 Call', 0, topH, colW * 9, groupH, { bg: '#243746', color: '#fff', align: 'center', weight: 500, size: 19 });
+  drawCell('�使價', strikeX, topH, strikeW, groupH, { bg: '#c56b32', color: '#fff', align: 'center', weight: 500, size: 13 });
+  drawCell('認沽 Put', strikeX + strikeW, topH, colW * 9, groupH, { bg: '#243746', color: '#fff', align: 'center', weight: 500, size: 19 });
 
   const labels = ['收市','價位增\n減','IV','成交增\n減','上日成\n交','成交','未平倉\n增減','上日未\n平倉','未平倉','行使價','未平倉','上日未\n平倉','未平倉\n增減','成交','上日成\n交','成交增\n減','IV','價位增\n減','收市'];
   let x = 0;
   labels.forEach((label, index) => {
     const w = index === 9 ? strikeW : colW;
-    drawCell(label, x, topH + groupH, w, headerH, { bg: '#70757c', color: '#fff', align: 'center', bold: true, size: 13 });
+    drawCell(label, x, topH + groupH, w, headerH, { bg: '#536777', color: '#fff', align: 'center', weight: 400, size: 13 });
     x += w;
   });
 
-  const highlights = buildHighlights(rows);
+  const highlights = buildHighlights(allRows);
   const y0 = topH + groupH + headerH;
   rows.forEach((row, rowIndex) => {
     const call = side(row.call);
@@ -362,23 +365,21 @@ function exportCanvas() {
     let cx = 0;
     cells.forEach((cell, index) => {
       const w = index === 9 ? strikeW : colW;
-      let bg = index === 9 ? (rowIndex % 2 ? '#d3edf8' : '#dff2fb') : (rowIndex % 2 ? '#e9f6fc' : '#fff');
-      let color = '#20242a';
-      let bold = index === 9;
+      let bg = index === 9 ? (rowIndex % 2 ? '#eadbcd' : '#f0e3d6') : (rowIndex % 2 ? '#f2f6f7' : '#fff');
+      let color = '#24313a';
+      let weight = index === 9 ? 500 : 400;
       if (cell.sideData && ['priceChange', 'volumeChange', 'oiChange'].includes(cell.key)) {
         const value = cell.sideData[cell.key];
-        color = value > 0 ? '#07943a' : value < 0 ? '#c83236' : '#20242a';
+        color = value > 0 ? '#167e59' : value < 0 ? '#b33e4b' : '#24313a';
       }
-      if (cell.sideName !== 'strike' && ['volume', 'previousVolume', 'openInterest', 'previousOpenInterest'].includes(cell.key)
+      if (cell.sideName !== 'strike' && redHighlightFields.includes(cell.key)
           && highlights[`${cell.sideName}:${cell.key}`]?.has(String(row.strike))) {
-        bg = '#e5222b'; color = '#fff'; bold = true;
-      }
-      if (cell.key === 'oiChange' && cell.sideData?.oiChange > 0
-          && highlights[`${cell.sideName}:oiChange`]?.has(String(row.strike))) {
-        bg = '#fff31f'; color = '#078b32'; bold = true;
+        bg = '#c9434f';
+        color = '#fff';
+        weight = 400;
       }
       drawCell(cell.text, cx, y0 + rowIndex * rowH, w, rowH, {
-        bg, color, align: index === 9 ? 'center' : 'right', bold, size: 14
+        bg, color, align: index === 9 ? 'center' : 'right', weight, size: 14
       });
       cx += w;
     });
@@ -401,17 +402,20 @@ function exportCanvas() {
   footerValues.forEach((value, index) => {
     const w = index === 9 ? strikeW : colW;
     drawCell(value, fx, fy, w, footerH, {
-      bg: index === 9 ? '#079fc9' : '#6537b7', color: '#fff', align: index === 9 ? 'center' : 'right', bold: true, size: 14
+      bg: index === 9 ? '#c56b32' : '#243746',
+      color: '#fff',
+      align: index === 9 ? 'center' : 'right',
+      weight: 500,
+      size: 14
     });
     fx += w;
   });
 
-  const allRows = state.data.rows.filter(row => row.expiry === state.expiry);
   const allTotals = { call: sumSide(allRows, 'call'), put: sumSide(allRows, 'put') };
-  ctx.fillStyle = '#f7fbfd';
+  ctx.fillStyle = '#f6f7f5';
   ctx.fillRect(0, fy + footerH, width, ratioH);
-  ctx.fillStyle = '#333b42';
-  ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif';
+  ctx.fillStyle = '#39464f';
+  ctx.font = '400 14px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(`成交量 認沽/認購比率 = ${safeRatio(allTotals.put.volume, allTotals.call.volume)}`, 10, fy + footerH + ratioH / 2);
   ctx.textAlign = 'right';
@@ -442,23 +446,44 @@ async function exportImage() {
       anchor.download = filename;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage('圖片已下載。');
+      setMessage('高解析 PNG 已下載。');
     }
   } catch (error) {
     if (error?.name !== 'AbortError') setMessage('匯出圖片失敗，請再試一次。');
   } finally {
     els.export.disabled = false;
-    els.export.textContent = '匯出圖片';
+    els.export.textContent = 'PNG';
   }
+}
+
+function exportPdf() {
+  if (!state.data) return;
+  const originalTitle = document.title;
+  document.title = `恒指期權_${state.data.reportDate}_${state.expiry}`;
+  const restoreTitle = () => {
+    document.title = originalTitle;
+    window.removeEventListener('afterprint', restoreTitle);
+  };
+  window.addEventListener('afterprint', restoreTitle);
+  window.print();
+  setTimeout(() => {
+    if (document.title !== originalTitle) restoreTitle();
+  }, 15000);
 }
 
 els.prevDate.addEventListener('click', () => state.data?.previousReportDate && load(state.data.previousReportDate));
 els.nextDate.addEventListener('click', () => state.data?.nextReportDate && load(state.data.nextReportDate));
 els.latest.addEventListener('click', () => load(null, { latest: true }));
 els.date.addEventListener('change', event => event.target.value && load(event.target.value));
+els.expiry.addEventListener('change', event => {
+  state.expiry = event.target.value;
+  updateUrl();
+  render();
+});
 els.refresh.addEventListener('click', () => load(state.data?.reportDate || null, { force: true }));
 els.range.addEventListener('click', () => { state.showAll = !state.showAll; render(); });
 els.export.addEventListener('click', exportImage);
+els.pdf.addEventListener('click', exportPdf);
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 load(queryDate() || null);

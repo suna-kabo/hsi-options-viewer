@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#6537b7" />
+    <meta name="theme-color" content="#243746" />
     <meta name="description" content="恒生指數期權每日成交及未平倉資料" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -13,25 +13,30 @@
   <body>
     <main class="page-shell">
       <section class="toolbar" aria-label="恒指期權工具列">
-        <div class="title-block">
-          <strong>恒指期權</strong>
-          <span id="meta-line">HKEX 每日市場報告</span>
-        </div>
+        <div class="title-block">恒指期權</div>
 
-        <div class="date-nav" aria-label="交易日選擇">
-          <button type="button" class="icon-btn" id="prev-date-btn" aria-label="上一交易日" title="上一交易日">‹</button>
-          <label class="date-field">
-            <span>交易日</span>
-            <input id="trade-date" type="date" inputmode="numeric" />
+        <div class="selectors">
+          <div class="date-nav" aria-label="交易日選擇">
+            <button type="button" class="icon-btn" id="prev-date-btn" aria-label="上一交易日" title="上一交易日">‹</button>
+            <label class="control-field date-field">
+              <span>交易日</span>
+              <input id="trade-date" type="date" inputmode="numeric" />
+            </label>
+            <button type="button" class="icon-btn" id="next-date-btn" aria-label="下一交易日" title="下一交易日">›</button>
+            <button type="button" class="ghost-btn" id="latest-btn">最新</button>
+          </div>
+
+          <label class="control-field expiry-field">
+            <span>到期月份</span>
+            <select id="expiry-select" aria-label="到期月份" disabled></select>
           </label>
-          <button type="button" class="icon-btn" id="next-date-btn" aria-label="下一交易日" title="下一交易日">›</button>
-          <button type="button" class="ghost-btn" id="latest-btn">最新</button>
         </div>
 
         <div class="toolbar-actions">
           <button type="button" class="ghost-btn" id="range-btn">全部</button>
           <button type="button" class="ghost-btn" id="refresh-btn">更新</button>
-          <button type="button" class="export-btn" id="export-btn" disabled>匯出圖片</button>
+          <button type="button" class="export-btn" id="export-btn" disabled>PNG</button>
+          <button type="button" class="pdf-btn" id="pdf-btn" disabled>PDF</button>
         </div>
       </section>
 
@@ -39,7 +44,12 @@
       <div class="empty-state" id="empty-state">正在讀取最新 HKEX 資料…</div>
 
       <section class="board hidden" id="board" aria-label="恒生指數期權表">
-        <div class="group-bar" id="group-bar"></div>
+        <div class="print-heading" id="print-heading"></div>
+        <div class="group-bar">
+          <div class="group-label">認購 Call</div>
+          <div class="strike-group">行使價</div>
+          <div class="group-label">認沽 Put</div>
+        </div>
         <div class="table-scroller" id="table-scroller">
           <div id="table-host"></div>
         </div>
