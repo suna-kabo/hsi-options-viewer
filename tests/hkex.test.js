@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   addDays,
+  getExpiryDate,
   mergeReportRows,
   parseDtopHsiReport,
   parseHsiDailyReport,
+  pickDefaultExpiry,
   validDateKey
 } from '../api/lib/hkex.js';
 
@@ -60,4 +62,22 @@ test('validates and moves calendar dates without timezone drift', () => {
   assert.equal(validDateKey('27-11-2026'), false);
   assert.equal(addDays('2026-11-27', -1), '2026-11-26');
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+});
+
+
+test('uses official HSI monthly expiry dates for current-vs-historical default selection', () => {
+  assert.equal(getExpiryDate('NOV-26'), '2026-11-27');
+  assert.equal(getExpiryDate('DEC-26'), '2026-12-30');
+  assert.equal(
+    pickDefaultExpiry(['NOV-26', 'DEC-26', 'JAN-27'], '2026-11-20'),
+    'NOV-26'
+  );
+  assert.equal(
+    pickDefaultExpiry(['NOV-26', 'DEC-26', 'JAN-27'], '2026-11-27'),
+    'NOV-26'
+  );
+  assert.equal(
+    pickDefaultExpiry(['NOV-26', 'DEC-26', 'JAN-27'], '2026-11-30'),
+    'DEC-26'
+  );
 });
