@@ -207,7 +207,7 @@ const mobileHeaderLabels = {
   openInterest: '未平倉'
 };
 
-let mobileSyncSource = null;
+let mobileSyncing = false;
 
 function mobileMaxScroll(element) {
   return Math.max(0, element.scrollWidth - element.clientWidth);
@@ -219,10 +219,9 @@ function syncMobileHeaderTracks() {
 }
 
 function syncMobilePanes(source) {
-  if (!matchMedia('(max-width: 900px)').matches) return;
-  if (mobileSyncSource && mobileSyncSource !== source) return;
+  if (!matchMedia('(max-width: 900px)').matches || mobileSyncing) return;
 
-  mobileSyncSource = source;
+  mobileSyncing = true;
   const callMax = mobileMaxScroll(els.callScroll);
   const putMax = mobileMaxScroll(els.putScroll);
 
@@ -237,21 +236,16 @@ function syncMobilePanes(source) {
   syncMobileHeaderTracks();
   requestAnimationFrame(() => {
     syncMobileHeaderTracks();
-    mobileSyncSource = null;
+    mobileSyncing = false;
   });
 }
 
 function resetMobilePanes() {
   requestAnimationFrame(() => {
     if (!matchMedia('(max-width: 900px)').matches) return;
-    mobileSyncSource = 'reset';
     els.callScroll.scrollLeft = mobileMaxScroll(els.callScroll);
     els.putScroll.scrollLeft = 0;
     syncMobileHeaderTracks();
-    requestAnimationFrame(() => {
-      syncMobileHeaderTracks();
-      mobileSyncSource = null;
-    });
   });
 }
 
