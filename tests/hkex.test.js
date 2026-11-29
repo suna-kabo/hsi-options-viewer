@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { mergeReportRows, parseDtopHsiReport, parseHsiDailyReport } from '../api/lib/hkex.js';
+import {
+  addDays,
+  mergeReportRows,
+  parseDtopHsiReport,
+  parseHsiDailyReport,
+  validDateKey
+} from '../api/lib/hkex.js';
 
-test('parses the exact daily-report columns used by the screenshot', () => {
+test('parses the exact daily-report columns used by the reference image', () => {
   const text = fs.readFileSync(new URL('./fixtures/hkex-daily-mini.txt', import.meta.url), 'utf8');
   const rows = parseHsiDailyReport(text);
   assert.equal(rows.length, 2);
@@ -24,7 +30,10 @@ test('parses the exact daily-report columns used by the screenshot', () => {
 test('reconstructs previous OI and previous volume', () => {
   const text = fs.readFileSync(new URL('./fixtures/hkex-daily-mini.txt', import.meta.url), 'utf8');
   const current = parseHsiDailyReport(text);
-  const previous = current.map(row => ({ ...row, combined: { ...row.combined, volume: row.type === 'C' ? 34 : 2050 } }));
+  const previous = current.map(row => ({
+    ...row,
+    combined: { ...row.combined, volume: row.type === 'C' ? 34 : 2050 }
+  }));
   const merged = mergeReportRows(current, previous);
   const row = merged.find(item => item.strike === 22600);
   assert.equal(row.call.previousVolume, 34);
@@ -43,4 +52,12 @@ test('parses the uploaded 2026-11-27 DTOP HSI fixture', () => {
   assert.equal(rows[0].strike, 22600);
   assert.equal(rows[0].call.net, 754);
   assert.equal(rows[0].put.net, 2481);
+});
+
+test('validates and moves calendar dates without timezone drift', () => {
+  assert.equal(validDateKey('2026-11-27'), true);
+  assert.equal(validDateKey('2026-02-30'), false);
+  assert.equal(validDateKey('27-11-2026'), false);
+  assert.equal(addDays('2026-11-27', -1), '2026-11-26');
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
 });
