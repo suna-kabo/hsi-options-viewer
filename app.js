@@ -36,8 +36,13 @@ const els = {
   printHeading: document.getElementById('print-heading'),
   scroller: document.getElementById('table-scroller'),
   host: document.getElementById('table-host'),
-  mobileHeaderTrack: document.getElementById('mobile-header-track'),
-  strikeRail: document.getElementById('mobile-strike-rail'),
+  callScroll: document.getElementById('mobile-call-scroll'),
+  putScroll: document.getElementById('mobile-put-scroll'),
+  callHeaderTrack: document.getElementById('mobile-call-header-track'),
+  putHeaderTrack: document.getElementById('mobile-put-header-track'),
+  callBody: document.getElementById('mobile-call-body'),
+  putBody: document.getElementById('mobile-put-body'),
+  strikeBody: document.getElementById('mobile-strike-body'),
   ratio: document.getElementById('ratio-strip'),
   loadingOverlay: document.getElementById('loading-overlay'),
   loadingText: document.getElementById('loading-text')
@@ -190,19 +195,63 @@ function safeRatio(numerator, denominator) {
   return (numerator / denominator).toFixed(2);
 }
 
-function syncMobileHeader() {
-  if (!els.mobileHeaderTrack) return;
-  els.mobileHeaderTrack.style.transform = `translate3d(${-els.scroller.scrollLeft}px, 0, 0)`;
+const mobileHeaderLabels = {
+  close: '收市',
+  priceChange: '價位增<br>減',
+  iv: 'IV',
+  volumeChange: '成交增<br>減',
+  previousVolume: '上日成<br>交',
+  volume: '成交',
+  oiChange: '未平倉<br>增減',
+  previousOpenInterest: '上日未<br>平倉',
+  openInterest: '未平倉'
+};
+
+let mobileSyncSource = null;
+
+function mobileMaxScroll(element) {
+  return Math.max(0, element.scrollWidth - element.clientWidth);
 }
 
-function centerTableOnStrike() {
+function syncMobileHeaderTracks() {
+  els.callHeaderTrack.style.transform = `translate3d(${-els.callScroll.scrollLeft}px, 0, 0)`;
+  els.putHeaderTrack.style.transform = `translate3d(${-els.putScroll.scrollLeft}px, 0, 0)`;
+}
+
+function syncMobilePanes(source) {
+  if (!matchMedia('(max-width: 900px)').matches) return;
+  if (mobileSyncSource && mobileSyncSource !== source) return;
+
+  mobileSyncSource = source;
+  const callMax = mobileMaxScroll(els.callScroll);
+  const putMax = mobileMaxScroll(els.putScroll);
+
+  if (source === 'call') {
+    const outward = callMax ? (callMax - els.callScroll.scrollLeft) / callMax : 0;
+    els.putScroll.scrollLeft = outward * putMax;
+  } else {
+    const outward = putMax ? els.putScroll.scrollLeft / putMax : 0;
+    els.callScroll.scrollLeft = callMax * (1 - outward);
+  }
+
+  syncMobileHeaderTracks();
   requestAnimationFrame(() => {
-    if (matchMedia('(max-width: 900px)').matches) {
-      els.scroller.scrollLeft = Math.max(0, (els.scroller.scrollWidth - els.scroller.clientWidth) / 2);
-    } else {
-      els.scroller.scrollLeft = 0;
-    }
-    syncMobileHeader();
+    syncMobileHeaderTracks();
+    mobileSyncSource = null;
+  });
+}
+
+function resetMobilePanes() {
+  requestAnimationFrame(() => {
+    if (!matchMedia('(max-width: 900px)').matches) return;
+    mobileSyncSource = 'reset';
+    els.callScroll.scrollLeft = mobileMaxScroll(els.callScroll);
+    els.putScroll.scrollLeft = 0;
+    syncMobileHeaderTracks();
+    requestAnimationFrame(() => {
+      syncMobileHeaderTracks();
+      mobileSyncSource = null;
+    });
   });
 }
 
@@ -212,6 +261,45 @@ function populateExpirySelect() {
   ).join('');
   els.expiry.value = state.expiry;
   els.expiry.disabled = false;
+}
+
+function mobileDataCells(sideName, sideData, keys, strike, highlights, rowIndex) {
+  const alt = rowIndex % 2 ? ' alt' : '';
+  return keys.map(key =>
+    `<div class="mobile-data-cell${alt} ${classForCell(sideName, sideData, key, strike, highlights)}">${valueFor(sideData, key)}</div>`
+  ).join('');
+}
+
+function mobileFooterCells(totals, keys) {
+  const values = {
+    priceChange: '', iv: '', close: '',
+    volumeChange: signed(totals.volumeChange),
+    previousVolume: plain(totals.previousVolume),
+    volume: plain(totals.volume),
+    oiChange: signed(totals.oiChange),
+    previousOpenInterest: plain(totals.previousOpenInterest),
+    openInterest: plain(totals.openInterest)
+  };
+  return keys.map(key => `<div class="mobile-side-footer">${values[key]}</div>`).join('');
+}
+
+function renderMobileSplit(rows, highlights, totals) {
+  els.callHeaderTrack.innerHTML = callKeys.map(key => `<div>${mobileHeaderLabels[key]}</div>`).join('');
+  els.putHeaderTrack.innerHTML = putKeys.map(key => `<div>${mobileHeaderLabels[key]}</div>`).join('');
+
+  els.callBody.innerHTML = rows.map((row, index) =>
+    mobileDataCells('call', side(row.call), callKeys, row.strike, highlights, index)
+  ).join('') + mobileFooterCells(totals.call, callKeys);
+
+  els.putBody.innerHTML = rows.map((row, index) =>
+    mobileDataCells('put', side(row.put), putKeys, row.strike, highlights, index)
+  ).join('') + mobileFooterCells(totals.put, putKeys);
+
+  els.strikeBody.innerHTML = rows.map((row, index) =>
+    `<div class="mobile-strike-cell ${index % 2 ? 'alt' : ''}">${plain(row.strike)}</div>`
+  ).join('') + '<div class="mobile-strike-footer">合計</div>';
+
+  resetMobilePanes();
 }
 
 function render() {
@@ -241,10 +329,6 @@ function render() {
     </tr>`;
   }).join('');
 
-  els.strikeRail.innerHTML = state.visibleRows.map((row, index) =>
-    `<div class="mobile-strike-cell ${index % 2 ? 'alt' : ''}">${plain(row.strike)}</div>`
-  ).join('') + '<div class="mobile-strike-footer">合計</div>';
-
   els.host.innerHTML = `<table class="options-table">
     <colgroup>
       ${Array.from({ length: 9 }, () => '<col class="data-col">').join('')}
@@ -266,6 +350,8 @@ function render() {
     </tr></tfoot>
   </table>`;
 
+  renderMobileSplit(state.visibleRows, highlights, totals);
+
   els.ratio.innerHTML = `<span>成交量 認沽/認購比率 = <strong>${safeRatio(allTotals.put.volume, allTotals.call.volume)}</strong></span>
     <span>OI 認沽/認購比率 = <strong>${safeRatio(allTotals.put.openInterest, allTotals.call.openInterest)}</strong></span>`;
 
@@ -281,7 +367,7 @@ function render() {
   els.pdf.disabled = false;
   populateExpirySelect();
   updateUrl();
-  centerTableOnStrike();
+  if (!matchMedia('(max-width: 900px)').matches) els.scroller.scrollLeft = 0;
 }
 
 async function load(date = null, options = {}) {
@@ -536,7 +622,8 @@ els.refresh.addEventListener('click', () => load(state.data?.reportDate || null,
 els.range.addEventListener('click', () => { state.showAll = !state.showAll; render(); });
 els.export.addEventListener('click', exportImage);
 els.pdf.addEventListener('click', exportPdf);
-els.scroller.addEventListener('scroll', syncMobileHeader, { passive: true });
+els.callScroll.addEventListener('scroll', () => syncMobilePanes('call'), { passive: true });
+els.putScroll.addEventListener('scroll', () => syncMobilePanes('put'), { passive: true });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 load(queryDate() || null);
