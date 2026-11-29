@@ -1,0 +1,21 @@
+import { loadLatestOptions } from './lib/hkex.js';
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: '只支援 GET' });
+  }
+
+  try {
+    const data = await loadLatestOptions();
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, max-age=1800, stale-while-revalidate=43200, stale-if-error=86400');
+    return res.status(200).json(data);
+  } catch (error) {
+    console.error(error);
+    return res.status(502).json({
+      error: error?.message || '讀取 HKEX 資料失敗',
+      hint: '請稍後再試。網站會保留瀏覽器上次成功載入嘅資料。'
+    });
+  }
+}
