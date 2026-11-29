@@ -223,17 +223,18 @@ function render() {
 
   els.ratio.innerHTML = `<span>成交量 認沽/認購比率 = <strong>${safeRatio(allTotals.put.volume, allTotals.call.volume)}</strong></span>
     <span>OI 認沽/認購比率 = <strong>${safeRatio(allTotals.put.openInterest, allTotals.call.openInterest)}</strong></span>`;
-  els.printHeading.textContent = `恒指期權ऀ交易日 ${state.data.reportDate}蠀到期月份 ${state.expiry}`;
 
   els.date.value = state.data.reportDate;
+  els.printHeading.textContent = `恒指期權　交易日 ${state.data.reportDate}　到期月份 ${state.expiry}`;
   els.date.max = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hong_Kong' });
   els.prevDate.disabled = !state.data.previousReportDate;
   els.nextDate.disabled = !state.data.nextReportDate;
-  els.range.textContent = state.showAll ? '活载㞯圍' : '全郪';
+  els.range.textContent = state.showAll ? '活躍範圍' : '全部';
   els.empty.classList.add('hidden');
   els.board.classList.remove('hidden');
   els.export.disabled = false;
   els.pdf.disabled = false;
+  populateExpirySelect();
   updateUrl();
   centerTableOnStrike();
 }
@@ -243,6 +244,7 @@ async function load(date = null, options = {}) {
   els.refresh.disabled = true;
   els.refresh.textContent = '更新中…';
   setMessage('');
+
   try {
     const query = latest || !date ? '' : `?date=${encodeURIComponent(date)}`;
     const response = await fetch(`/api/options${query}`, {
@@ -261,13 +263,13 @@ async function load(date = null, options = {}) {
       state.expiry = payload.expiries.includes(requestedExpiry) ? requestedExpiry : (payload.expiries[0] || '');
     }
     if (payload.usedFallback && payload.requestedDate) {
-      setMessage(`${payload.requestedDate} 冇交易資料，已顯示最近交易日 ${payload.reportDate}。�);
+      setMessage(`${payload.requestedDate} 冇交易資料，已顯示最近交易日 ${payload.reportDate}。`);
     }
   } catch (error) {
     const cached = localStorage.getItem(CACHE_KEY);
     if (!cached) {
-      els.empty.textContent = `싛取失斗：${error.message || '請稍後再詥'}`;
-      setMessage(error.message || '暫時싛取吔到 HKEX 資料。');
+      els.empty.textContent = `讀取失敗：${error.message || '請稍後再試'}`;
+      setMessage(error.message || '暫時讀取唔到 HKEX 資料。');
       return;
     }
     state.data = JSON.parse(cached);
@@ -279,22 +281,26 @@ async function load(date = null, options = {}) {
     els.refresh.textContent = '更新';
   }
 
-  populateExpirySelect();
   render();
 }
 
 function exportScaleFor(width, height) {
   const maxDimension = 16384;
-  const maxPixels = 55 000 000;
-  return Math.max(1, Math.min(4, maxDimension / width, maxDimension / height, Math.sqrt(maxPixels / (width * height))));
+  const maxPixels = 55_000_000;
+  return Math.max(1, Math.min(
+    4,
+    maxDimension / width,
+    maxDimension / height,
+    Math.sqrt(maxPixels / (width * height))
+  ));
 }
 
 function exportCanvas() {
   const rows = state.visibleRows;
-  const allRows = state.data.rows.filter(row => row.expiry === state.expiry);
+  const allRows = state.data.rows.filter(row => row.expiry === state.expiry).sort((a, b) => a.strike - b.strike);
   const colW = 64;
   const strikeW = 76;
-  const topH = 42;
+  const topH = 46;
   const groupH = 42;
   const headerH = 52;
   const rowH = 36;
@@ -309,22 +315,21 @@ function exportCanvas() {
   const ctx = canvas.getContext('2d');
   ctx.scale(scale, scale);
 
-  const drawCell = (text, x, y, w, h, { bg = '#fff', color = '#24313a', align = 'right', weight = 400, size = 14 } = {}) => {
-  ctx.fillStyle = bg;
-  ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#d3dde4';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x, y, w, h);
-  ctx.fillStyle = color;
-  ctx.font = `${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif`;
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  const tx = align === 'left' ? x + 6 : align === 'center' ? x + w / 2 : x + w - 6;
-  const lines = String(text).split('\\n');
-  const lineHeight = size + 2;
-  const firstY = y + h / 2 - ((lines.length - 1) * lineHeight) / 2;
-  lines.forEach((line, index) => ctx.fillText(line, tx, firstY + index * lineHeight));
+  const drawCell = (text, x, y, w, h, { bg = '#fff', color = '#24313a', align = 'right', weight = 400, size = 15 } = {}) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#d5dde1';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = align;
+    const tx = align === 'left' ? x + 6 : align === 'center' ? x + w / 2 : x + w - 6;
+    const lines = String(text).split('\n');
+    const lineHeight = size + 2;
+    const firstY = y + h / 2 - ((lines.length - 1) * lineHeight) / 2;
+    lines.forEach((line, index) => ctx.fillText(line, tx, firstY + index * lineHeight));
   };
 
   ctx.fillStyle = '#fff';
@@ -341,7 +346,7 @@ function exportCanvas() {
 
   const strikeX = colW * 9;
   drawCell('認購 Call', 0, topH, colW * 9, groupH, { bg: '#243746', color: '#fff', align: 'center', weight: 500, size: 19 });
-  drawCell('�使價', strikeX, topH, strikeW, groupH, { bg: '#c56b32', color: '#fff', align: 'center', weight: 500, size: 13 });
+  drawCell('行使價', strikeX, topH, strikeW, groupH, { bg: '#c56b32', color: '#fff', align: 'center', weight: 500, size: 13 });
   drawCell('認沽 Put', strikeX + strikeW, topH, colW * 9, groupH, { bg: '#243746', color: '#fff', align: 'center', weight: 500, size: 19 });
 
   const labels = ['收市','價位增\n減','IV','成交增\n減','上日成\n交','成交','未平倉\n增減','上日未\n平倉','未平倉','行使價','未平倉','上日未\n平倉','未平倉\n增減','成交','上日成\n交','成交增\n減','IV','價位增\n減','收市'];
