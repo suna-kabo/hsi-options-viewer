@@ -4,7 +4,7 @@ const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV
 
 export function parseNumber(value) {
   if (value == null) return 0;
-  const cleaned = String(value).replace(/,/g, '').replace(/^+/, '').trim();
+  const cleaned = String(value).replace(/,/g, '').replace(/^\+/, '').trim();
   if (!cleaned || cleaned === '-' || cleaned === 'N/A') return 0;
   const n = Number(cleaned);
   return Number.isFinite(n) ? n : 0;
@@ -18,37 +18,34 @@ function decodeEntities(input) {
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 }
 
 export function htmlToReportText(html) {
-  const pre = html.match(/<pre[^>]*>([sS]*?)</pre>/i);
+  const pre = html.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i);
   const source = pre ? pre[1] : html;
   return decodeEntities(
     source
-      .replace(/<brs*/?s*>/gi, '
-')
-      .replace(/</(p|div|tr|li|table|section|article)>/gi, '
-')
+      .replace(/<br\s*\/?\s*>/gi, '\n')
+      .replace(/<\/(p|div|tr|li|table|section|article)>/gi, '\n')
       .replace(/<[^>]+>/g, '')
-      .replace(//g, '')
+      .replace(/\r/g, '')
   );
 }
 
 export function parseHsiDailyReport(input) {
-  const text = /<[^>]+>/.test(input) ? htmlToReportText(input) : input.replace(//g, '');
+  const text = /<[^>]+>/.test(input) ? htmlToReportText(input) : input.replace(/\r/g, '');
   const rows = [];
-  const linePattern = /^s*([A-Z]{3}-d{2})s+([d,]+)s+([CP])s+(.+?)|s*(.+?)|s*(.+?)s*$/;
+  const linePattern = /^\s*([A-Z]{3}-\d{2})\s+([\d,]+)\s+([CP])\s+(.+?)\|\s*(.+?)\|\s*(.+?)\s*$/;
 
-  for (const line of text.split('
-')) {
+  for (const line of text.split('\n')) {
     const match = line.match(linePattern);
     if (!match) continue;
     const [, expiry, strikeRaw, type, afterHoursRaw, dayRaw, combinedRaw] = match;
-    const after = afterHoursRaw.trim().split(/s+/);
-    const day = dayRaw.trim().split(/s+/);
-    const combined = combinedRaw.trim().split(/s+/);
+    const after = afterHoursRaw.trim().split(/\s+/);
+    const day = dayRaw.trim().split(/\s+/);
+    const combined = combinedRaw.trim().split(/\s+/);
     if (after.length < 5 || day.length < 7 || combined.length < 5) continue;
 
     rows.push({
@@ -75,15 +72,14 @@ export function parseHsiDailyReport(input) {
 export function parseDtopHsiReport(text) {
   const rows = [];
   let expiry = null;
-  for (const rawLine of text.replace(//g, '').split('
-')) {
-    const expiryMatch = rawLine.match(/EXPIRATION DATEs*:s*(d{1,2})s+([A-Z]{3})s+(d{2})/);
+  for (const rawLine of text.replace(/\r/g, '').split('\n')) {
+    const expiryMatch = rawLine.match(/EXPIRATION DATE\s*:\s*(\d{1,2})\s+([A-Z]{3})\s+(\d{2})/);
     if (expiryMatch) {
       expiry = `${expiryMatch[2]}-${expiryMatch[3]}`;
       continue;
     }
     if (!expiry) continue;
-    const match = rawLine.match(/^s*([d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+(-?[d,]+)s+([+-]?[d,]+)s*$/);
+    const match = rawLine.match(/^\s*([\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+(-?[\d,]+)\s+([+-]?[\d,]+)\s*$/);
     if (!match) continue;
     const n = match.slice(1).map(parseNumber);
     rows.push({
@@ -109,7 +105,7 @@ export function hkDateKey(date = new Date()) {
 }
 
 export function validDateKey(value) {
-  if (!/^d{4}-d{2}-d{2}$/.test(value || '')) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
   const [y, m, d] = value.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1, d, 12));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
