@@ -2,6 +2,17 @@ const HK_TZ = 'Asia/Hong_Kong';
 const REPORT_BASE = 'https://www.hkex.com.hk/eng/stat/dmstat/dayrpt';
 const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 
+const OFFICIAL_MONTHLY_EXPIRIES = {
+  'JAN-26': '2026-01-29', 'FEB-26': '2026-02-26', 'MAR-26': '2026-03-30',
+  'APR-26': '2026-04-29', 'MAY-26': '2026-05-28', 'JUN-26': '2026-06-29',
+  'JUL-26': '2026-07-30', 'AUG-26': '2026-08-28', 'SEP-26': '2026-09-29',
+  'OCT-26': '2026-10-29', 'NOV-26': '2026-11-27', 'DEC-26': '2026-12-30',
+  'JAN-27': '2027-01-28', 'FEB-27': '2027-02-25', 'MAR-27': '2027-03-30',
+  'APR-27': '2027-04-29', 'MAY-27': '2027-05-28', 'JUN-27': '2027-06-29',
+  'JUL-27': '2027-07-29', 'AUG-27': '2027-08-30', 'SEP-27': '2027-09-29',
+  'OCT-27': '2027-10-28', 'NOV-27': '2027-11-29', 'DEC-27': '2027-12-30'
+};
+
 export function parseNumber(value) {
   if (value == null) return 0;
   const cleaned = String(value).replace(/,/g, '').replace(/^\+/, '').trim();
@@ -207,6 +218,32 @@ function expirySortKey(expiry) {
   return year * 12 + Math.max(0, monthIndex);
 }
 
+function fallbackMonthlyExpiry(expiry) {
+  const [month, yy] = String(expiry).split('-');
+  const monthIndex = MONTHS.indexOf(month);
+  const year = 2000 + Number(yy);
+  if (monthIndex < 0 || !Number.isInteger(year)) return null;
+
+  const last = new Date(Date.UTC(year, monthIndex + 1, 0, 12));
+  while ([0, 6].includes(last.getUTCDay())) last.setUTCDate(last.getUTCDate() - 1);
+  last.setUTCDate(last.getUTCDate() - 1);
+  while ([0, 6].includes(last.getUTCDay())) last.setUTCDate(last.getUTCDate() - 1);
+
+  return `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, '0')}-${String(last.getUTCDate()).padStart(2, '0')}`;
+}
+
+export function getExpiryDate(expiry) {
+  return OFFICIAL_MONTHLY_EXPIRIES[expiry] || fallbackMonthlyExpiry(expiry);
+}
+
+export function pickDefaultExpiry(expiries, referenceDate) {
+  const ordered = [...expiries].sort((a, b) => expirySortKey(a) - expirySortKey(b));
+  return ordered.find(expiry => {
+    const expiryDate = getExpiryDate(expiry);
+    return expiryDate && expiryDate >= referenceDate;
+  }) || ordered[ordered.length - 1] || '';
+}
+
 export async function loadOptions(requestedDate = null) {
   const today = hkDateKey();
   const targetDate = validDateKey(requestedDate) ? requestedDate : today;
@@ -220,6 +257,10 @@ export async function loadOptions(requestedDate = null) {
   const expiryRank = new Map(expiries.map((value, index) => [value, index]));
   merged.sort((a, b) => (expiryRank.get(a.expiry) - expiryRank.get(b.expiry)) || (a.strike - b.strike));
 
+  const expiryReferenceDate = requestedDate ? current.date : today;
+  const expiryDates = Object.fromEntries(expiries.map(expiry => [expiry, getExpiryDate(expiry)]));
+  const defaultExpiry = pickDefaultExpiry(expiries, expiryReferenceDate);
+
   return {
     market: 'HSI',
     source: 'HKEX',
@@ -230,6 +271,9 @@ export async function loadOptions(requestedDate = null) {
     nextReportDate: next?.date || null,
     sourceUrl: current.url,
     expiries,
+    expiryDates,
+    defaultExpiry,
+    expiryReferenceDate,
     rows: merged,
     fetchedAt: new Date().toISOString()
   };
