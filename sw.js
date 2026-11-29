@@ -1,4 +1,4 @@
-const CACHE = 'hsi-options-shell-v8';
+const CACHE = 'hsi-options-shell-v9';
 const SHELL = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', event => {
