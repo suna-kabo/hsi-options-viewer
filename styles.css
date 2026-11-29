@@ -480,28 +480,178 @@ body.is-loading { overflow: hidden; }
   .ratio-strip { flex-wrap: wrap; gap: 2px 12px; }
 }
 
+
+html.pdf-export-mode,
+html.pdf-export-mode body {
+  background: #fff !important;
+}
+html.pdf-export-mode .page-shell {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html.pdf-export-mode .toolbar,
+html.pdf-export-mode .message,
+html.pdf-export-mode .empty-state,
+html.pdf-export-mode .footnote,
+html.pdf-export-mode .loading-overlay,
+html.pdf-export-mode .mobile-split-table {
+  display: none !important;
+}
+html.pdf-export-mode .board {
+  display: block !important;
+  width: 100% !important;
+  border: 0 !important;
+}
+html.pdf-export-mode .print-heading {
+  display: block !important;
+  padding: 0 0 10px !important;
+  color: #24313a !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+}
+html.pdf-export-mode .group-bar {
+  position: static !important;
+  top: auto !important;
+  height: 32px !important;
+  grid-template-columns: 1fr 7% 1fr !important;
+}
+html.pdf-export-mode .group-label {
+  font-size: 15px !important;
+}
+html.pdf-export-mode .strike-group {
+  font-size: 11px !important;
+}
+html.pdf-export-mode .desktop-table-scroller {
+  display: block !important;
+  width: 100% !important;
+  overflow: visible !important;
+}
+html.pdf-export-mode .options-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed !important;
+  font-size: 10px !important;
+  font-family: Arial, -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+}
+html.pdf-export-mode .options-table col.data-col {
+  width: 5.18% !important;
+}
+html.pdf-export-mode .options-table col.strike-col-def {
+  width: 6.76% !important;
+}
+html.pdf-export-mode .options-table thead {
+  display: table-header-group !important;
+}
+html.pdf-export-mode .options-table th,
+html.pdf-export-mode .options-table td {
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 24px !important;
+  padding: 1px 2px !important;
+  text-align: center !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  font-size: 10px !important;
+  line-height: 1.05 !important;
+  font-weight: 400 !important;
+}
+html.pdf-export-mode .options-table .field-row th {
+  height: 34px !important;
+  font-size: 9px !important;
+  line-height: 1.08 !important;
+}
+html.pdf-export-mode .options-table .strike-col {
+  position: static !important;
+  left: auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  transform: none !important;
+}
+html.pdf-export-mode .options-table tfoot td {
+  height: 28px !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+}
+html.pdf-export-mode .ratio-strip {
+  min-height: 30px !important;
+  padding: 4px 7px !important;
+  font-size: 10px !important;
+}
+
 @media print {
   @page { size: A3 landscape; margin: 7mm; }
-  html, body { background: #fff !important; }
-  .page-shell { width: 100%; max-width: none; padding: 0; }
-  .toolbar, .message, .empty-state, .footnote, .loading-overlay, .mobile-split-table { display: none !important; }
-  .board { display: block !important; border: 0; }
-  .desktop-table-scroller { display: block !important; }
-  .print-heading { display: block; padding: 0 0 5mm; font-size: 12pt; font-weight: 500; color: #24313a; }
-  .table-scroller { overflow: visible !important; }
-  .options-table { min-width: 0 !important; width: 100% !important; font-size: 9pt; }
-  .options-table th, .options-table td { height: 23px; padding: 2px 3px; }
-  .options-table .field-row th { height: 33px; font-size: 8pt; }
-  .options-table .strike-col { position: static !important; width: auto !important; }
-  .group-bar { height: 29px; grid-template-columns: 1fr 7% 1fr; }
-  .group-label { font-size: 12pt; }
-  .strike-group { font-size: 9pt; }
-  .ratio-strip { min-height: 28px; font-size: 8pt; }
-  .options-table tbody td.hot-red {
+
+  html, body {
+    background: #fff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .group-label, .strike-group, .options-table .field-row th, .options-table tfoot td {
+
+  html.pdf-export-mode .page-shell {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  html.pdf-export-mode .print-heading {
+    padding-bottom: 4mm !important;
+    font-size: 11pt !important;
+  }
+
+  html.pdf-export-mode .group-bar {
+    height: 8mm !important;
+  }
+
+  html.pdf-export-mode .options-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: fixed !important;
+    font-size: 7.5pt !important;
+  }
+
+  html.pdf-export-mode .options-table col.data-col {
+    width: 5.18% !important;
+  }
+
+  html.pdf-export-mode .options-table col.strike-col-def {
+    width: 6.76% !important;
+  }
+
+  html.pdf-export-mode .options-table th,
+  html.pdf-export-mode .options-table td {
+    height: 5.8mm !important;
+    padding: .5mm .6mm !important;
+    font-size: 7.5pt !important;
+    line-height: 1.05 !important;
+    text-align: center !important;
+  }
+
+  html.pdf-export-mode .options-table .field-row th {
+    height: 8.5mm !important;
+    font-size: 6.8pt !important;
+    line-height: 1.08 !important;
+  }
+
+  html.pdf-export-mode .options-table tfoot td {
+    height: 6.5mm !important;
+    font-size: 7.5pt !important;
+  }
+
+  html.pdf-export-mode .ratio-strip {
+    min-height: 7mm !important;
+    font-size: 7pt !important;
+  }
+
+  html.pdf-export-mode .options-table tbody td.hot-red,
+  html.pdf-export-mode .group-label,
+  html.pdf-export-mode .strike-group,
+  html.pdf-export-mode .options-table .field-row th,
+  html.pdf-export-mode .options-table tfoot td {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
