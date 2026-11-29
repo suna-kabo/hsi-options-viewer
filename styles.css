@@ -234,6 +234,46 @@ button:disabled { opacity: .42; cursor: default; }
 .ratio-strip strong { font-weight: 600; }
 .footnote { margin: 7px 2px 0; color: #74808a; font-size: 11px; }
 
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(243, 241, 237, .42);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  cursor: wait;
+}
+.loading-panel {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, .96);
+  border: 1px solid #cdd6db;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 8px 28px rgba(36, 55, 70, .14);
+}
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border: 2px solid #d5dde1;
+  border-top-color: var(--copper);
+  border-radius: 50%;
+  animation: loading-spin .72s linear infinite;
+}
+body.is-loading { overflow: hidden; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner { animation-duration: 1.8s; }
+}
+
 @media (max-width: 900px) {
   .page-shell { width: calc(100% - 12px); }
   .toolbar {
@@ -295,7 +335,7 @@ button:disabled { opacity: .42; cursor: default; }
   @page { size: A3 landscape; margin: 7mm; }
   html, body { background: #fff !important; }
   .page-shell { width: 100%; max-width: none; padding: 0; }
-  .toolbar, .message, .empty-state, .footnote { display: none !important; }
+  .toolbar, .message, .empty-state, .footnote, .loading-overlay { display: none !important; }
   .board { display: block !important; border: 0; }
   .print-heading { display: block; padding: 0 0 5mm; font-size: 12pt; font-weight: 500; color: #24313a; }
   .table-scroller { overflow: visible !important; }
