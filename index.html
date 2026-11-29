@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#6030ad" />
+    <meta name="theme-color" content="#6537b7" />
     <meta name="description" content="恒生指數期權每日成交及未平倉資料" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -11,35 +11,42 @@
     <title>恒指期權</title>
   </head>
   <body>
-    <main class="app-shell">
-      <section class="topbar">
-        <div>
-          <h1>恒指期權</h1>
-          <div class="meta-line" id="meta-line"><span>HKEX 每日市場報告</span></div>
+    <main class="page-shell">
+      <section class="toolbar" aria-label="恒指期權工具列">
+        <div class="title-block">
+          <strong>恒指期權</strong>
+          <span id="meta-line">HKEX 每日市場報告</span>
         </div>
-        <div class="actions">
-          <button class="secondary" id="refresh-btn">更新</button>
-          <button class="primary" id="export-btn" disabled>匯出圖片</button>
+
+        <div class="date-nav" aria-label="交易日選擇">
+          <button type="button" class="icon-btn" id="prev-date-btn" aria-label="上一交易日" title="上一交易日">‹</button>
+          <label class="date-field">
+            <span>交易日</span>
+            <input id="trade-date" type="date" inputmode="numeric" />
+          </label>
+          <button type="button" class="icon-btn" id="next-date-btn" aria-label="下一交易日" title="下一交易日">›</button>
+          <button type="button" class="ghost-btn" id="latest-btn">最新</button>
+        </div>
+
+        <div class="toolbar-actions">
+          <button type="button" class="ghost-btn" id="range-btn">全部</button>
+          <button type="button" class="ghost-btn" id="refresh-btn">更新</button>
+          <button type="button" class="export-btn" id="export-btn" disabled>匯出圖片</button>
         </div>
       </section>
 
-      <section class="controls" aria-label="顯示設定">
-        <label>
-          <span>到期月份</span>
-          <select id="expiry-select" disabled></select>
-        </label>
-        <div class="range-switch" role="group" aria-label="行使價範圍">
-          <button class="active" id="active-range-btn">活躍範圍</button>
-          <button id="all-range-btn">全部</button>
-        </div>
-      </section>
-
-      <div class="message hidden" id="message" role="status"></div>
+      <div class="message hidden" id="message" role="status" aria-live="polite"></div>
       <div class="empty-state" id="empty-state">正在讀取最新 HKEX 資料…</div>
-      <div class="table-scroller hidden" id="table-scroller">
-        <div class="capture-sheet" id="capture-sheet"></div>
-      </div>
-      <p class="hint">手機左右掃可睇完整欄位，行使價會固定喺中間。大成交會以紅色標示，較大正數未平倉增減會以黃色標示。</p>
+
+      <section class="board hidden" id="board" aria-label="恒生指數期權表">
+        <div class="group-bar" id="group-bar"></div>
+        <div class="table-scroller" id="table-scroller">
+          <div id="table-host"></div>
+        </div>
+        <div class="ratio-strip" id="ratio-strip"></div>
+      </section>
+
+      <p class="footnote">資料來源：HKEX。資料只供參考，不構成投資建議。</p>
     </main>
     <script type="module" src="/app.js"></script>
   </body>
