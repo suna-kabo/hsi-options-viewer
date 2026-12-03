@@ -1,5 +1,7 @@
 {
   "name": "hsi-options-viewer",
+  "description": "Mobile-first Hang Seng Index daily options chain viewer powered by official HKEX reports",
+  "license": "MIT",
   "private": true,
   "version": "1.0.0",
   "type": "module",

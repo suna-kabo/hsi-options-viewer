@@ -1,28 +1,42 @@
 # HSI Options Viewer
 
-Mobile-first Hang Seng Index options viewer using official HKEX daily market reports.
+A mobile-first Hang Seng Index (HSI) daily options chain viewer powered by official HKEX daily market reports.
 
-## Features
+**Live:** [hsi-options-viewer.vercel.app](https://hsi-options-viewer.vercel.app)
 
-- Traditional Chinese option-chain layout modeled on the supplied reference image
-- Call / Put closing price, price change, IV, volume, previous-day volume, volume change, open interest, previous open interest, and OI change
-- Active-range and all-strikes views
-- Automatic latest-trading-day and previous-trading-day lookup
-- Daily Vercel warm-up cron at 23:30 Hong Kong time (15:30 UTC)
-- Local last-good-data fallback in the browser
-- Full-table PNG export with mobile share sheet support
-- PWA manifest and offline shell
+## Highlights
 
-## Data source
+- **Traditional Chinese Option-Chain Layout:** Clean Call / Put side-by-side table showing closing price, price change, implied volatility (IV), volume, previous-day volume, volume change, open interest (OI), previous OI, and OI change.
+- **Active-Range & All-Strikes Views:** Focus quickly on strikes around the market or expand to view the full chain.
+- **Automatic Trading-Day Resolution:** Automatically resolves the latest and previous HKEX trading days alongside official HSI monthly expiry dates.
+- **Zero-Key HKEX Data Source:** Parses official HKEX Hang Seng Index Options Daily Market Reports (`hsioYYMMDD.htm`) via a lightweight Vercel serverless endpoint (`GET /api/options?date=YYYY-MM-DD`).
+- **Scheduled Cache Warm-Up:** Daily Vercel Cron runs at 23:30 Hong Kong time (`15:30 UTC`) with CDN caching and local browser fallback to the last successful snapshot.
+- **Full-Table PNG Export & PWA:** Export the complete option chain as a PNG image with native mobile share sheet support (or direct download on desktop), plus PWA manifest and offline shell.
 
-Official HKEX Hang Seng Index Options Daily Market Report (`hsioYYMMDD.htm`). The parser also has a regression test against a fixture extracted from the supplied `DTOP_F_20261127.zip`.
+## Tech Stack
 
-## Test
+- **Frontend:** Vanilla HTML, CSS, ES Modules, PWA Service Worker
+- **Backend:** Vercel Serverless Functions (Node.js ESM)
+- **Testing:** Node.js built-in test runner (`node --test`) + GitHub Actions CI
+
+## Local Usage & Testing
 
 ```bash
+git clone https://github.com/suna-kabo/hsi-options-viewer.git
+cd hsi-options-viewer
 npm test
 ```
 
-## Notes
+To run the full app with the `/api/options` serverless endpoint locally, use Vercel CLI:
 
-The browser cannot silently write directly into iOS/Android photo libraries. `匯出圖片` creates the complete table as a PNG and opens the native share sheet when supported, where the user can choose Save Image / 儲存圖片. Browsers without file sharing fall back to downloading the PNG.
+```bash
+npx vercel dev
+```
+
+## Notes on Image Export
+
+Browsers cannot silently save files directly into iOS/Android photo libraries. Clicking `匯出圖片` renders the full option-chain table to a PNG and invokes the native share sheet where supported (allowing you to tap Save Image / 儲存圖片), falling back to a standard PNG file download otherwise.
+
+## License
+
+[MIT](LICENSE)
