@@ -637,7 +637,7 @@ els.expiry.addEventListener('change', event => {
   updateUrl();
   render();
 });
-els.refresh.addEventListener('click', () => load(state.data?.reportDate || null, { force: true }));
+els.refresh.addEventListener('click', () => load(null, { force: true, latest: true, resetExpiry: true }));
 els.range.addEventListener('click', () => { state.showAll = !state.showAll; render(); });
 els.export.addEventListener('click', exportImage);
 els.pdf.addEventListener('click', exportPdf);
@@ -645,4 +645,7 @@ els.callScroll.addEventListener('scroll', () => syncMobilePanes('call'), { passi
 els.putScroll.addEventListener('scroll', () => syncMobilePanes('put'), { passive: true });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-load(queryDate() || null);
+
+// Opening or reloading the site should always show the newest available trading day.
+// Historical dates remain available only during deliberate date/arrow navigation.
+load(null, { latest: true, resetExpiry: true });
