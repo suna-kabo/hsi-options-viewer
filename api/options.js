@@ -5,16 +5,16 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: '只支援 GET' });
   }
-
   const rawDate = Array.isArray(req.query?.date) ? req.query.date[0] : req.query?.date;
-  if (rawDate && !validDateKey(rawDate)) {
-    return res.status(400).json({ error: '日期格式錯誤，請使用 YYYY-MM-DD' });
-  }
+  if (rawDate && !validDateKey(rawDate)) return res.status(400).json({ error: '日期格式錯誤，請使用 YYYY-MM-DD' });
 
   try {
     const data = await loadOptions(rawDate || null);
-    res.setHeader('Cache-Control', 'public, max-age=60');
-    res.setHeader('Vercel-CDN-Cache-Control', 'public, max-age=1800, stale-while-revalidate=43200, stale-if-error=86400');
+    const immutable = Boolean(rawDate && data.nextReportDate);
+    res.setHeader('Cache-Control', immutable ? 'public, max-age=86400, immutable' : 'public, max-age=60, stale-while-revalidate=300');
+    res.setHeader('Vercel-CDN-Cache-Control', immutable
+      ? 'public, max-age=604800, stale-while-revalidate=2592000, stale-if-error=2592000'
+      : 'public, max-age=1800, stale-while-revalidate=43200, stale-if-error=86400');
     return res.status(200).json(data);
   } catch (error) {
     console.error(error);
